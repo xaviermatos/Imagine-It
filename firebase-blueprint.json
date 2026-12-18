@@ -1,0 +1,141 @@
+{
+  "entities": {
+    "AnalyticsEvent": {
+      "title": "Analytics Event",
+      "description": "Telemetry and usage event tracking for visitor sessions and app actions.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique session ID for the visitor."
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["visitor_session", "app_action"],
+          "maxLength": 64,
+          "description": "Type of event: visitor_session or app_action."
+        },
+        "actionName": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Optional name of action run (e.g. generate_master, generate_medium)."
+        },
+        "metadata": {
+          "type": "string",
+          "maxLength": 1024,
+          "description": "Bounded details about the action."
+        },
+        "timestamp": {
+          "type": "number",
+          "description": "Unix epoch timestamp in milliseconds."
+        }
+      },
+      "required": ["sessionId", "eventType", "timestamp"]
+    },
+    "UserWorkspace": {
+      "title": "User Campaign Workspace",
+      "description": "Saved product brief, identity anchors, model preference, medium selections, and taglines.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Product name."
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Product category."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200,
+          "description": "Product design concept description."
+        },
+        "materialsColors": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Materials, finish, and color palette."
+        },
+        "keyDetails": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Signature visual markers and logo anchors."
+        },
+        "model": {
+          "type": "string",
+          "enum": ["gemini-3.1-flash-lite-image", "gemini-nano-banana-2.1", "gemini-3-pro-image"],
+          "description": "Selected Nano-Banana image model."
+        },
+        "masterPrompt": {
+          "type": "string",
+          "maxLength": 3000,
+          "description": "Prompt used for the canonical master packshot."
+        },
+        "selectedMediumIds": {
+          "type": "array",
+          "description": "Selected medium IDs (max 20)."
+        },
+        "mediumSettings": {
+          "type": "object",
+          "description": "Per-medium aspectRatio, vibe, and tagline map."
+        },
+        "customMediums": {
+          "type": "array",
+          "description": "Custom mediums created by the user (max 10)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "category",
+        "description",
+        "materialsColors",
+        "keyDetails",
+        "model",
+        "masterPrompt",
+        "selectedMediumIds",
+        "mediumSettings",
+        "customMediums",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/analytics_events/{eventId}": {
+      "schema": {
+        "$ref": "AnalyticsEvent"
+      },
+      "description": "Validated telemetry creation with strict field/size bounds; owner-only read, update, and delete."
+    },
+    "/users/{userId}/workspaces/{workspaceId}": {
+      "schema": {
+        "$ref": "UserWorkspace"
+      },
+      "description": "Private cloud-saved campaign workspaces owned strictly by the authenticated user."
+    }
+  }
+}

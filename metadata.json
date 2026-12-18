@@ -1,0 +1,6 @@
+{
+  "name": "Imagine It!",
+  "description": "Imagine your product across billboards, newspapers, social posts, and diverse real-world mediums with strict product consistency and zero people using Nano-Banana.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

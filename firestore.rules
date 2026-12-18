@@ -1,0 +1,116 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser(userId) {
+      return isSignedIn()
+             && request.auth.uid == userId
+             && request.auth.token.email_verified == true;
+    }
+
+    function isOwner() {
+      return isSignedIn()
+             && request.auth.token.email_verified == true
+             && request.auth.token.email is string
+             && hashing.sha256('imagine-it-owner-v1:e0a06cc28a727cb7244290bed92138a1:' + request.auth.token.email.lower()).toHexString().lower() == '43680208761e6047f55fd34b7bce7e8f6b6795b549afd09429cf8f9e719ac638';
+    }
+
+    function isValidAnalyticsEvent(data) {
+      return data.keys().hasAll(['sessionId', 'eventType', 'timestamp'])
+             && data.keys().hasOnly(['sessionId', 'eventType', 'timestamp', 'actionName', 'metadata'])
+             && data.sessionId is string
+             && data.sessionId.size() >= 1
+             && data.sessionId.size() <= 128
+             && data.sessionId.matches('^[a-zA-Z0-9_\\-]+$')
+             && data.eventType is string
+             && data.eventType in ['visitor_session', 'app_action']
+             && data.timestamp is number
+             && data.timestamp >= 1700000000000
+             && data.timestamp <= 4102444800000
+             && (!('actionName' in data) || (data.actionName is string && data.actionName.size() <= 64))
+             && (!('metadata' in data) || (data.metadata is string && data.metadata.size() <= 1024));
+    }
+
+    function isValidWorkspace(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'name', 'category', 'description', 'materialsColors',
+               'keyDetails', 'model', 'masterPrompt', 'selectedMediumIds',
+               'mediumSettings', 'customMediums', 'createdAt', 'updatedAt'
+             ])
+             && data.keys().hasOnly([
+               'userId', 'name', 'category', 'description', 'materialsColors',
+               'keyDetails', 'model', 'masterPrompt', 'selectedMediumIds',
+               'mediumSettings', 'customMediums', 'createdAt', 'updatedAt'
+             ])
+             && data.userId is string
+             && data.userId == userId
+             && data.userId == request.auth.uid
+             && data.name is string
+             && data.name.size() >= 1
+             && data.name.size() <= 120
+             && data.category is string
+             && data.category.size() <= 80
+             && data.description is string
+             && data.description.size() >= 1
+             && data.description.size() <= 1200
+             && data.materialsColors is string
+             && data.materialsColors.size() <= 400
+             && data.keyDetails is string
+             && data.keyDetails.size() <= 400
+             && data.model is string
+             && data.model in ['gemini-3.1-flash-lite-image', 'gemini-nano-banana-2.1', 'gemini-3-pro-image']
+             && data.masterPrompt is string
+             && data.masterPrompt.size() <= 3000
+             && data.selectedMediumIds is list
+             && data.selectedMediumIds.size() <= 20
+             && (data.selectedMediumIds.size() == 0 || data.selectedMediumIds[0] is string)
+             && data.mediumSettings is map
+             && data.mediumSettings.size() <= 25
+             && data.customMediums is list
+             && data.customMediums.size() <= 10
+             && (data.customMediums.size() == 0 || data.customMediums[0] is map)
+             && data.createdAt is timestamp
+             && data.updatedAt is timestamp;
+    }
+
+    match /analytics_events/{eventId} {
+      allow create: if isValidId(eventId) && isValidAnalyticsEvent(request.resource.data);
+      allow get, list, update, delete: if isOwner();
+    }
+
+    match /users/{userId}/workspaces/{workspaceId} {
+      allow get: if isValidId(userId) && isValidId(workspaceId) && isVerifiedUser(userId);
+      allow list: if isValidId(userId) && isVerifiedUser(userId) && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(userId)
+                    && isValidId(workspaceId)
+                    && isVerifiedUser(userId)
+                    && isValidWorkspace(request.resource.data, userId)
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(userId)
+                    && isValidId(workspaceId)
+                    && isVerifiedUser(userId)
+                    && isValidWorkspace(request.resource.data, userId)
+                    && request.resource.data.userId == resource.data.userId
+                    && request.resource.data.createdAt == resource.data.createdAt
+                    && request.resource.data.updatedAt == request.time
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                      'name', 'category', 'description', 'materialsColors',
+                      'keyDetails', 'model', 'masterPrompt', 'selectedMediumIds',
+                      'mediumSettings', 'customMediums', 'updatedAt'
+                    ]);
+      allow delete: if isValidId(userId) && isValidId(workspaceId) && isVerifiedUser(userId);
+    }
+  }
+}
